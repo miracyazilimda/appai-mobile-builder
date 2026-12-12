@@ -22,7 +22,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "export:web": "expo export --platform web --output-dir dist",
-    "build:windows": "npm run export:web && electron-builder --win nsis",
+    "build:windows": "npm run export:web && electron-builder --win nsis --publish never",
     "build:android": "npx eas-cli@latest build --platform android --profile preview",
     "build:ios": "npx eas-cli@latest build --platform ios --profile preview",
     "typecheck": "tsc --noEmit"
@@ -30,16 +30,10 @@
   "build": {
     "appId": "com.appai.mobilebuilder",
     "productName": "AppAI",
-    "extraMetadata": {
-      "main": "electron/main.cjs"
-    },
     "directories": {
+      "app": "desktop",
       "output": "release"
     },
-    "files": [
-      "electron/**/*",
-      "package.json"
-    ],
     "extraResources": [
       {
         "from": "dist",
