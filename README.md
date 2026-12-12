@@ -1,10 +1,14 @@
 # AppAI
 
-AppAI is a React Native mobile app prototype. Every push to `main` builds a standalone, installable Android APK and publishes it as a GitHub Release. Expo Go is not needed to install or run the APK.
+AppAI is a React Native application prototype. Every push to `main` builds an Android APK and a Windows Setup.exe, then publishes each as a GitHub Release. Expo Go is not needed to install or run the APK.
 
 ## Download and install
 
 Open the repository's [Releases](https://github.com/miracyazilimda/appai-mobile-builder/releases) page on an Android phone, download the latest APK, and install it. Android may ask you to allow installs from your browser.
+
+## Windows installer
+
+Open [Releases](https://github.com/miracyazilimda/appai-mobile-builder/releases) on a Windows computer, download the latest `AppAI-Setup` executable, and run it.
 
 ## Build manually
 

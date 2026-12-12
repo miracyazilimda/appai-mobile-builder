@@ -1,0 +1,39 @@
+name: Build Windows installer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Windows Setup.exe
+        run: npm run build:windows
+
+      - name: Publish installer to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem release -Filter '*Setup*.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'Windows Setup.exe was not created.' }
+          gh release create "appai-windows-${{ github.run_number }}" $installer.FullName `
+            --title "AppAI Windows Setup (build ${{ github.run_number }})" `
+            --notes "Run the Setup.exe installer to install AppAI on Windows."
