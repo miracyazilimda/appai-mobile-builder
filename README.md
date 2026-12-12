@@ -1,32 +1,18 @@
 # AppAI
 
-React Native ve Expo ile Android/iOS icin hazirlanan yapay zeka uygulama tasarimcisi MVP'si.
+AppAI is a React Native mobile app prototype. Every push to `main` builds a standalone, installable Android APK and publishes it as a GitHub Release. Expo Go is not needed to install or run the APK.
 
-## Expo Go ile telefonda deneme
+## Download and install
 
-1. Telefonda Expo Go uygulamasini yukle ve `https://snack.expo.dev` adresini ac.
-2. Yeni bir Snack olusturup bu depodaki `App.tsx` dosyasinin icerigini `App.tsx` dosyasina kopyala.
-3. Snack'te Expo Go ile acma secenegini kullan ve QR kodu tara.
+Open the repository's [Releases](https://github.com/miracyazilimda/appai-mobile-builder/releases) page on an Android phone, download the latest APK, and install it. Android may ask you to allow installs from your browser.
 
-Uygulama `expo-status-bar` paketini kullaniyor; Snack'e eklenmesi gerekirse bagimlilik olarak ekle.
+## Build manually
 
-## Bilgisayarda calistirma
+The GitHub Actions workflow can also be started from the repository's **Actions → Build Android APK → Run workflow** page.
+
+## Run the development app
 
 ```bash
 npm install
 npm start
-```
-
-## Android APK
-
-```bash
-npx eas-cli@latest build --platform android --profile preview
-```
-
-## iOS IPA
-
-macOS'ta Apple Developer hesabiyla imzalama ayarindan sonra:
-
-```bash
-npx eas-cli@latest build --platform ios --profile preview
 ```
