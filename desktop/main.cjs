@@ -1,7 +1,52 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage } = require('electron');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
+
+const API_KEY_FILE = 'gemini-api-key.bin';
+
+function getApiKeyFilePath() {
+  return path.join(app.getPath('userData'), API_KEY_FILE);
+}
+
+function requireSecureStorage() {
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error('Windows güvenli depolama özelliği kullanılamıyor.');
+  }
+}
+
+ipcMain.handle('appai:api-key:get', async () => {
+  requireSecureStorage();
+  try {
+    const encryptedKey = await fs.promises.readFile(getApiKeyFilePath());
+    return safeStorage.decryptString(encryptedKey);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw new Error('Gemini API anahtarı güvenli depodan okunamadı.');
+  }
+});
+
+ipcMain.handle('appai:api-key:set', async (_event, apiKey) => {
+  if (typeof apiKey !== 'string' || apiKey.length === 0) {
+    throw new Error('Geçerli bir Gemini API anahtarı gir.');
+  }
+  requireSecureStorage();
+  const encryptedKey = safeStorage.encryptString(apiKey);
+  const filePath = getApiKeyFilePath();
+  const temporaryPath = `${filePath}.tmp`;
+  await fs.promises.writeFile(temporaryPath, encryptedKey);
+  await fs.promises.rename(temporaryPath, filePath);
+});
+
+ipcMain.handle('appai:api-key:delete', async () => {
+  try {
+    await fs.promises.unlink(getApiKeyFilePath());
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      throw new Error('Gemini API anahtarı güvenli depodan silinemedi.');
+    }
+  }
+});
 
 const contentTypes = {
   '.css': 'text/css; charset=utf-8',
@@ -70,6 +115,7 @@ async function createWindow(server) {
     minHeight: 600,
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

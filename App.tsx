@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -12,6 +13,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { deleteApiKey, getApiKey, saveApiKey } from './src/apiKeyStorage';
+import { generateAppDesign } from './src/gemini';
 
 type Tab = 'Prompt' | 'Preview' | 'Build';
 
@@ -34,15 +37,79 @@ export default function App() {
     'Yapay zekâ destekli bir mobil uygulama tasarımı'
   );
   const [generated, setGenerated] = useState(false);
-  const [modal, setModal] = useState<'android' | 'ios' | null>(null);
+  const [modal, setModal] = useState<'android' | 'ios' | 'settings' | null>(null);
+  const [apiKey, setApiKey] = useState<string | null>(null);
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [apiKeyError, setApiKeyError] = useState('');
+  const [apiKeyBusy, setApiKeyBusy] = useState(false);
+  const [design, setDesign] = useState('');
+  const [generationError, setGenerationError] = useState('');
+  const [generating, setGenerating] = useState(false);
 
   const wordCount = useMemo(() => prompt.trim().split(/\s+/).filter(Boolean).length, [prompt]);
 
-  const generate = () => {
+  useEffect(() => {
+    getApiKey()
+      .then(setApiKey)
+      .catch((error: unknown) => {
+        setApiKeyError(error instanceof Error ? error.message : 'API anahtarı okunamadı.');
+      });
+  }, []);
+
+  const storeApiKey = async () => {
+    const newKey = apiKeyInput.trim();
+    if (!newKey) {
+      setApiKeyError('Google AI Studio API anahtarını gir.');
+      return;
+    }
+    setApiKeyBusy(true);
+    setApiKeyError('');
+    try {
+      await saveApiKey(newKey);
+      setApiKey(newKey);
+      setApiKeyInput('');
+      setModal(null);
+    } catch (error) {
+      setApiKeyError(error instanceof Error ? error.message : 'API anahtarı kaydedilemedi.');
+    } finally {
+      setApiKeyBusy(false);
+    }
+  };
+
+  const removeApiKey = async () => {
+    setApiKeyBusy(true);
+    setApiKeyError('');
+    try {
+      await deleteApiKey();
+      setApiKey(null);
+      setApiKeyInput('');
+    } catch (error) {
+      setApiKeyError(error instanceof Error ? error.message : 'API anahtarı silinemedi.');
+    } finally {
+      setApiKeyBusy(false);
+    }
+  };
+
+  const generate = async () => {
     if (!prompt.trim()) return;
-    setBrief(prompt.trim());
-    setGenerated(true);
-    setTab('Preview');
+    if (!apiKey) {
+      setApiKeyError('Taslak oluşturmak için önce Gemini API anahtarını ekle.');
+      setModal('settings');
+      return;
+    }
+    setGenerating(true);
+    setGenerationError('');
+    try {
+      const generatedDesign = await generateAppDesign(apiKey, prompt.trim());
+      setDesign(generatedDesign);
+      setBrief(prompt.trim());
+      setGenerated(true);
+      setTab('Preview');
+    } catch (error) {
+      setGenerationError(error instanceof Error ? error.message : 'Gemini isteği başarısız oldu.');
+    } finally {
+      setGenerating(false);
+    }
   };
 
   return (
@@ -60,9 +127,21 @@ export default function App() {
             <Text style={styles.brand}>AppAI</Text>
             <Text style={styles.subtitle}>AI uygulama tasarımcısı</Text>
           </View>
-          <View style={styles.status}>
-            <View style={styles.statusDot} />
-            <Text style={styles.statusText}>Hazır</Text>
+          <Pressable
+            style={styles.settingsButton}
+            accessibilityLabel="Gemini API ayarları"
+            onPress={() => {
+              setApiKeyError('');
+              setModal('settings');
+            }}
+          >
+            <Text style={styles.settingsButtonText}>⚙</Text>
+          </Pressable>
+          <View style={[styles.status, !apiKey && styles.statusMissing]}>
+            <View style={[styles.statusDot, !apiKey && styles.statusDotMissing]} />
+            <Text style={[styles.statusText, !apiKey && styles.statusTextMissing]}>
+              {apiKey ? 'Gemini hazır' : 'API anahtarı'}
+            </Text>
           </View>
         </View>
 
@@ -105,15 +184,31 @@ export default function App() {
                 <Pressable
                   style={({ pressed }) => [
                     styles.generate,
-                    (!prompt.trim() || pressed) && styles.generatePressed,
+                    (!prompt.trim() || generating || pressed) && styles.generatePressed,
                   ]}
                   onPress={generate}
-                  disabled={!prompt.trim()}
+                  disabled={!prompt.trim() || generating}
                 >
-                  <Text style={styles.generateText}>Tasarla  →</Text>
+                  {generating ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.generateText}>Gemini ile tasarla →</Text>
+                  )}
                 </Pressable>
               </View>
             </View>
+            {generationError ? <Text style={styles.errorText}>{generationError}</Text> : null}
+            {!apiKey && (
+              <Pressable
+                style={styles.apiHint}
+                onPress={() => {
+                  setApiKeyError('');
+                  setModal('settings');
+                }}
+              >
+                <Text style={styles.apiHintText}>Gemini API anahtarı ekleyerek başla →</Text>
+              </Pressable>
+            )}
 
             <Text style={styles.sectionTitle}>Başlangıç örnekleri</Text>
             <View style={styles.suggestions}>
@@ -176,7 +271,7 @@ export default function App() {
 
             <View style={styles.summaryCard}>
               <Text style={styles.sectionTitle}>Uygulama amacı</Text>
-              <Text style={styles.summaryText}>{brief}</Text>
+              <Text style={styles.summaryText}>{generated ? design : brief}</Text>
               {generated && (
                 <View style={styles.readyRow}>
                   <View style={styles.readyDot} />
@@ -235,6 +330,51 @@ export default function App() {
         <Pressable style={styles.modalBackdrop} onPress={() => setModal(null)}>
           <Pressable style={styles.modalCard} onPress={() => undefined}>
             <View style={styles.modalHandle} />
+            {modal === 'settings' ? (
+              <>
+                <Text style={styles.modalTitle}>Gemini API anahtarı</Text>
+                <Text style={styles.modalText}>
+                  Google AI Studio’dan aldığın anahtarı ekle. Anahtar bu cihazda şifreli saklanır ve Google’a istek gönderirken kullanılır.
+                </Text>
+                <Text style={styles.apiKeyHelp}>API anahtarı: aistudio.google.com/apikey</Text>
+                <TextInput
+                  style={styles.apiKeyInput}
+                  value={apiKeyInput}
+                  onChangeText={setApiKeyInput}
+                  placeholder={apiKey ? 'Kayıtlı anahtar var · değiştirmek için yeni anahtar gir' : 'AIza...'}
+                  placeholderTextColor="#9BA3AF"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  secureTextEntry
+                  textContentType="password"
+                />
+                {apiKey ? (
+                  <Text style={styles.savedKeyText}>✓ Gemini API anahtarı bu cihazda kayıtlı</Text>
+                ) : null}
+                {apiKeyError ? <Text style={styles.errorText}>{apiKeyError}</Text> : null}
+                <Pressable
+                  style={[styles.modalButton, apiKeyBusy && styles.generatePressed]}
+                  onPress={storeApiKey}
+                  disabled={apiKeyBusy}
+                >
+                  {apiKeyBusy ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.modalButtonText}>Güvenli kaydet</Text>
+                  )}
+                </Pressable>
+                {apiKey ? (
+                  <Pressable
+                    style={styles.removeKeyButton}
+                    onPress={removeApiKey}
+                    disabled={apiKeyBusy}
+                  >
+                    <Text style={styles.removeKeyText}>Kayıtlı anahtarı sil</Text>
+                  </Pressable>
+                ) : null}
+              </>
+            ) : (
+              <>
             <Text style={styles.modalTitle}>
               {modal === 'android' ? 'Android APK oluştur' : 'iOS IPA oluştur'}
             </Text>
@@ -253,6 +393,8 @@ export default function App() {
             <Pressable style={styles.modalButton} onPress={() => setModal(null)}>
               <Text style={styles.modalButtonText}>Tamam</Text>
             </Pressable>
+              </>
+            )}
           </Pressable>
         </Pressable>
       </Modal>
@@ -292,8 +434,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
+  statusMissing: { backgroundColor: '#FFF5E8' },
   statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#42A968', marginRight: 6 },
+  statusDotMissing: { backgroundColor: '#E39A35' },
   statusText: { color: '#3E7E56', fontSize: 12, fontWeight: '700' },
+  statusTextMissing: { color: '#9A6624' },
+  settingsButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+    backgroundColor: '#F3F4F6',
+  },
+  settingsButtonText: { color: '#535963', fontSize: 18 },
   tabs: {
     height: 54,
     paddingHorizontal: 18,
@@ -343,6 +498,18 @@ const styles = StyleSheet.create({
   },
   generatePressed: { opacity: 0.5 },
   generateText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  errorText: {
+    color: '#B53A3A',
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 10,
+  },
+  apiHint: {
+    alignSelf: 'flex-start',
+    marginTop: 12,
+    paddingVertical: 8,
+  },
+  apiHintText: { color: '#4D63C6', fontSize: 13, fontWeight: '700' },
   sectionTitle: { color: '#272A30', fontSize: 14, fontWeight: '800', marginBottom: 10 },
   suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
@@ -509,6 +676,20 @@ const styles = StyleSheet.create({
   },
   modalTitle: { color: '#22252A', fontSize: 20, fontWeight: '800' },
   modalText: { color: '#777F8A', fontSize: 14, lineHeight: 21, marginTop: 8 },
+  apiKeyHelp: { color: '#4D63C6', fontSize: 12, fontWeight: '700', marginTop: 10 },
+  apiKeyInput: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: '#E1E4E9',
+    borderRadius: 11,
+    paddingHorizontal: 13,
+    color: '#30343A',
+    fontSize: 14,
+    marginTop: 16,
+  },
+  savedKeyText: { color: '#43885C', fontSize: 12, fontWeight: '700', marginTop: 10 },
+  removeKeyButton: { alignItems: 'center', paddingVertical: 13 },
+  removeKeyText: { color: '#B53A3A', fontSize: 13, fontWeight: '700' },
   codeBox: {
     backgroundColor: '#F1F3F6',
     borderRadius: 10,
