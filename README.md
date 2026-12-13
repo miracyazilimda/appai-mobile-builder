@@ -1,6 +1,6 @@
 # AppAI
 
-AppAI is a React Native application prototype. It uses the user's own Google Gemini API key to generate an app design. Every push to `main` builds an Android APK and a Windows Setup.exe, then publishes each as a GitHub Release. Expo Go is not needed to install or run the APK.
+AppAI is a React Native application prototype. It uses the user's own Google Gemini API key to generate an app design. Every push to `main` builds a standalone Android release APK and a Windows Setup.exe, then publishes each as a GitHub Release. The Android APK bundles the app and does not require Expo Go or a development server.
 
 ## Gemini API key
 
@@ -12,7 +12,7 @@ The key is stored on the device using Android Keystore/iOS Keychain or Windows e
 
 ## Download and install
 
-Open the repository's [Releases](https://github.com/miracyazilimda/appai-mobile-builder/releases) page on an Android phone, download the latest APK, and install it. Android may ask you to allow installs from your browser.
+Open the repository's [Releases](https://github.com/miracyazilimda/appai-mobile-builder/releases) page on an Android phone, download `AppAI-Android.apk`, and install it. Android may ask you to allow installs from your browser. This release build runs independently of Expo Go.
 
 ## Windows installer
 

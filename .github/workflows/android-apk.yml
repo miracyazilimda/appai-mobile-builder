@@ -38,18 +38,18 @@ jobs:
       - name: Generate native Android project
         run: npx expo prebuild --platform android --non-interactive
 
-      - name: Build installable APK
+      - name: Build standalone release APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
       - name: Publish APK to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
-          APK_PATH: android/app/build/outputs/apk/debug/app-debug.apk
+          APK_PATH: android/app/build/outputs/apk/release/app-release.apk
           RELEASE_TAG: appai-${{ github.run_number }}
         run: |
-          gh release create "$RELEASE_TAG" "$APK_PATH" \
-            --title "AppAI Android APK (build ${{ github.run_number }})" \
-            --notes "Install this APK on an Android device. Expo Go is not required."
+          gh release create "$RELEASE_TAG" "$APK_PATH#AppAI-Android.apk" \
+            --title "AppAI Standalone Android APK (build ${{ github.run_number }})" \
+            --notes "Standalone release APK. Expo Go and a development server are not required."
