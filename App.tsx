@@ -237,6 +237,32 @@ export default function App() {
               </View>
             </View>
 
+            {generated ? (
+              <View style={styles.responseCard}>
+                <View style={styles.responseHead}>
+                  <View style={styles.responseIcon}>
+                    <Text style={styles.responseIconText}>✦</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.responseTitle}>Gemini tasarım yanıtı</Text>
+                    <Text style={styles.responseSubtitle}>Ürün fikir taslağı</Text>
+                  </View>
+                </View>
+                <ScrollView
+                  style={styles.responseScroll}
+                  nestedScrollEnabled
+                  showsVerticalScrollIndicator
+                >
+                  <Text selectable style={styles.responseText}>{design}</Text>
+                </ScrollView>
+              </View>
+            ) : (
+              <View style={styles.summaryCard}>
+                <Text style={styles.sectionTitle}>Uygulama amacı</Text>
+                <Text style={styles.summaryText}>{brief}</Text>
+              </View>
+            )}
+
             <View style={styles.phoneFrame}>
               <View style={styles.phoneBar}>
                 <Text style={styles.phoneTime}>9:41</Text>
@@ -269,16 +295,6 @@ export default function App() {
               </View>
             </View>
 
-            <View style={styles.summaryCard}>
-              <Text style={styles.sectionTitle}>Uygulama amacı</Text>
-              <Text style={styles.summaryText}>{generated ? design : brief}</Text>
-              {generated && (
-                <View style={styles.readyRow}>
-                  <View style={styles.readyDot} />
-                  <Text style={styles.readyText}>Tasarım hazır</Text>
-                </View>
-              )}
-            </View>
           </ScrollView>
         )}
 
@@ -592,6 +608,35 @@ const styles = StyleSheet.create({
   },
   mockMetricValue: { color: '#25282E', fontSize: 18, fontWeight: '900' },
   mockMetricLabel: { color: '#9AA0A9', fontSize: 9, marginTop: 3 },
+  responseCard: {
+    width: '100%',
+    maxHeight: 300,
+    marginBottom: 18,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#DDE2EC',
+    padding: 16,
+  },
+  responseHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  responseIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#25272D',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  responseIconText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
+  responseTitle: { color: '#25272D', fontSize: 14, fontWeight: '800' },
+  responseSubtitle: { color: '#979DA7', fontSize: 11, marginTop: 2 },
+  responseScroll: { maxHeight: 220 },
+  responseText: { color: '#424750', fontSize: 13, lineHeight: 21 },
   summaryCard: {
     marginTop: 18,
     backgroundColor: '#FFFFFF',
