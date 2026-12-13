@@ -1,5 +1,5 @@
-const GEMINI_MODEL = 'gemini-2.5-flash';
-const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const GEMINI_MODELS_URL =
+  'https://generativelanguage.googleapis.com/v1beta/models';
 
 type GeminiResponse = {
   candidates?: Array<{
@@ -13,8 +13,56 @@ type GeminiResponse = {
   };
 };
 
+type GeminiModelsResponse = {
+  models?: Array<{
+    name?: string;
+    supportedGenerationMethods?: string[];
+  }>;
+};
+
+function priorityScore(modelName: string): number {
+  const name = modelName.toLowerCase();
+  if (name.includes('3-flash')) return 100;
+  if (name.includes('3-pro')) return 95;
+  if (name.includes('2.5-flash')) return 90;
+  if (name.includes('2.5-pro')) return 85;
+  if (name.includes('2.0-flash')) return 80;
+  if (name.includes('flash')) return 70;
+  if (name.includes('pro')) return 60;
+  return 0;
+}
+
+async function findSupportedFlashModel(apiKey: string): Promise<string> {
+  const response = await fetch(GEMINI_MODELS_URL, {
+    method: 'GET',
+    headers: { 'x-goog-api-key': apiKey },
+  });
+  if (!response.ok) return 'gemini-2.5-flash';
+
+  const result = (await response.json()) as GeminiModelsResponse;
+  const candidates = (result.models ?? [])
+    .filter((model) =>
+      model.supportedGenerationMethods?.includes('generateContent')
+    )
+    .map((model) => model.name?.replace(/^models\//, '') ?? '')
+    .filter((modelName) => {
+      if (!modelName) return false;
+      return (
+        modelName.includes('flash') ||
+        modelName.includes('pro') ||
+        modelName.includes('gemini')
+      );
+    })
+    .filter((modelName) => !modelName.includes('1.5'))
+    .sort((left, right) => priorityScore(right) - priorityScore(left));
+
+  return candidates[0] ?? 'gemini-2.5-flash';
+}
+
 export async function generateAppDesign(apiKey: string, idea: string): Promise<string> {
-  const response = await fetch(GEMINI_API_URL, {
+  const model = await findSupportedFlashModel(apiKey);
+  const apiUrl = `${GEMINI_MODELS_URL}/${model}:generateContent`;
+  const response = await fetch(apiUrl, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
